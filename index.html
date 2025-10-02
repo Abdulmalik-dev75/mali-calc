@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Further Mathematics Calculator</title>
+  <style>
+    :root{--bg:#0f1724;--panel:#0b1220;--accent:#10b981;--muted:#94a3b8;--btn:#111827}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#071029,#071226);font-family:Inter,Segoe UI,Roboto,system-ui;color:#e6eef6}
+    .calculator{width:420px;background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);border-radius:12px;padding:18px;border:1px solid rgba(255,255,255,0.04);box-shadow:0 10px 30px rgba(2,6,23,0.6)}
+    .display{background:var(--panel);padding:14px;border-radius:8px;color:#e6eef6;min-height:72px;display:flex;flex-direction:column;justify-content:center;align-items:flex-end}
+    .expression{font-size:14px;color:var(--muted);opacity:0.95}
+    .value{font-size:28px;font-weight:700;margin-top:6px;word-wrap:break-word;text-align:right}
+    .keys{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:14px}
+    button{height:52px;border-radius:8px;border:none;background:var(--btn);color:#e6eef6;font-size:15px;font-weight:600;cursor:pointer}
+    button.op{background:linear-gradient(180deg,#0b1228,#071226);color:var(--accent)}
+    button.fn{background:rgba(255,255,255,0.03);color:var(--muted);font-weight:700;font-size:14px}
+    button.equal{grid-column:span 2;background:var(--accent);color:#061021;font-weight:700}
+    .history{margin-top:12px;max-height:120px;overflow:auto;border-radius:8px;padding:8px;background:rgba(255,255,255,0.02);font-size:13px;color:var(--muted)}
+    .history-item{padding:6px;border-radius:6px}
+    .history-item:hover{background:rgba(255,255,255,0.01);color:#fff}
+    .footer{margin-top:12px;text-align:center;color:var(--muted);font-size:13px}
+    @media (max-width:460px){.calculator{width:96vw}.keys{grid-template-columns:repeat(4,1fr)}}
+  </style>
+</head>
+<body>
+  <div class="calculator" role="application" aria-label="Further mathematics calculator">
+    <div class="display" aria-live="polite">
+      <div id="expr" class="expression">&nbsp;</div>
+      <div id="value" class="value">0</div>
+    </div>
+
+    <div class="keys">
+      <button class="fn" data-action="clear">C</button>
+      <button class="fn" data-action="back">⌫</button>
+      <button class="fn" data-action="pi">π</button>
+      <button class="fn" data-action="e">e</button>
+      <button class="fn" data-action="sqrt">√</button>
+      <button class="fn" data-action="square">x²</button>
+
+      <button class="fn" data-action="sin">sin</button>
+      <button class="fn" data-action="cos">cos</button>
+      <button class="fn" data-action="tan">tan</button>
+      <button class="fn" data-action="log">log</button>
+      <button class="fn" data-action="ln">ln</button>
+      <button class="op" data-action="/">÷</button>
+
+      <button data-digit="7">7</button>
+      <button data-digit="8">8</button>
+      <button data-digit="9">9</button>
+      <button class="fn" data-action="pow">x^y</button>
+      <button class="fn" data-action="fact">n!</button>
+      <button class="op" data-action="*">×</button>
+
+      <button data-digit="4">4</button>
+      <button data-digit="5">5</button>
+      <button data-digit="6">6</button>
+      <button class="fn" data-action="exp">exp</button>
+      <button class="fn" data-action="percent">%</button>
+      <button class="op" data-action="-">−</button>
+
+      <button data-digit="1">1</button>
+      <button data-digit="2">2</button>
+      <button data-digit="3">3</button>
+      <button class="fn" data-action="("'>(</button>
+      <button class="fn" data-action=")">)</button>
+      <button class="op" data-action="+">+</button>
+
+      <button data-digit="0" style="grid-column:span 2;text-align:left;padding-left:26px">0</button>
+      <button data-digit="." aria-label="decimal">.</button>
+      <button class="equal" data-action="=">=</button>
+    </div>
+
+    <div class="history" id="history" aria-label="Calculation history"></div>
+
+    <div class="footer">Built with love❤💓</div>
+  </div>
+
+  <script>
+    (function(){
+      const exprEl = document.getElementById('expr');
+      const valueEl = document.getElementById('value');
+      const historyEl = document.getElementById('history');
+
+      let current = '';
+      let expression = '';
+      const history = [];
+
+      function updateDisplay(){
+        exprEl.textContent = expression || '\u00A0';
+        valueEl.textContent = current || '0';
+      }
+
+      function pushHistory(item){
+        history.unshift(item);
+        if(history.length>10) history.pop();
+        historyEl.innerHTML = history.map(h=>`<div class="history-item">${escapeHtml(h)}</div>`).join('');
+      }
+
+      function escapeHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+
+      function inputDigit(d){
+        if(d === '.' && current.includes('.')) return;
+        current = (current || '') + d;
+        updateDisplay();
+      }
+
+      function applyOperator(op){
+        if(current) expression += current;
+        expression += op;
+        current = '';
+        updateDisplay();
+      }
+
+      function factorial(n){return n<=1?1:n*factorial(n-1)}
+
+      function compute(){
+        if(current) expression += current;
+        let expr = expression;
+        try{
+          expr = expr.replace(/π/g,Math.PI).replace(/e/g,Math.E);
+          expr = expr.replace(/sin\(([^)]+)\)/g,'Math.sin($1)');
+          expr = expr.replace(/cos\(([^)]+)\)/g,'Math.cos($1)');
+          expr = expr.replace(/tan\(([^)]+)\)/g,'Math.tan($1)');
+          expr = expr.replace(/log\(([^)]+)\)/g,'Math.log10($1)');
+          expr = expr.replace(/ln\(([^)]+)\)/g,'Math.log($1)');
+          expr = expr.replace(/exp\(([^)]+)\)/g,'Math.exp($1)');
+          expr = expr.replace(/√\(([^)]+)\)/g,'Math.sqrt($1)');
+          expr = expr.replace(/(\d+)!/g,'factorial($1)');
+          const result = Function('factorial','return '+expr)(factorial);
+          pushHistory(expression+' = '+result);
+          current = String(result);
+          expression = '';
+          updateDisplay();
+        }catch(e){ valueEl.textContent='Error'; }
+      }
+
+      function clearAll(){current='';expression='';updateDisplay();}
+      function backspace(){if(current) current=current.slice(0,-1); else if(expression) expression=expression.slice(0,-1); updateDisplay();}
+
+      document.querySelectorAll('button').forEach(btn=>{
+        btn.addEventListener('click',()=>{
+          const d = btn.getAttribute('data-digit');
+          const a = btn.getAttribute('data-action');
+          if(d) inputDigit(d);
+          else if(a){
+            if(a==='=') compute();
+            else if(a==='clear') clearAll();
+            else if(a==='back') backspace();
+            else if(a==='pi'){ current+=Math.PI; updateDisplay(); }
+            else if(a==='e'){ current+=Math.E; updateDisplay(); }
+            else if(a==='sqrt'){ current = '√('+ (current||'') +')'; updateDisplay(); }
+            else if(a==='square'){ current = '('+ (current||'') +')**2'; updateDisplay(); }
+            else if(a==='sin'){ current='sin('+ (current||'') +')'; updateDisplay(); }
+            else if(a==='cos'){ current='cos('+ (current||'') +')'; updateDisplay(); }
+            else if(a==='tan'){ current='tan('+ (current||'') +')'; updateDisplay(); }
+            else if(a==='log'){ current='log('+ (current||'') +')'; updateDisplay(); }
+            else if(a==='ln'){ current='ln('+ (current||'') +')'; updateDisplay(); }
+            else if(a==='exp'){ current='exp('+ (current||'') +')'; updateDisplay(); }
+            else if(a==='pow'){ expression += (current||'') + '**'; current=''; updateDisplay(); }
+            else if(a==='fact'){ current = (current||'') + '!'; updateDisplay(); }
+            else if(a==='percent'){ if(current) current = String(parseFloat(current)/100); updateDisplay(); }
+            else if(a==='('||a===')'){ expression += (current||'')+a; current=''; updateDisplay(); }
+            else applyOperator(a);
+          }
+        });
+      });
+
+      window.addEventListener('keydown',ev=>{if(ev.key==='Enter') compute();});
+      updateDisplay();
+    })();
+  </script>
+</body>
+</html>
